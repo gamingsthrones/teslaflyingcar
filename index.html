@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Tesla Flying Car</title>
+<!-- YouTube Playables SDK: must load before any game code.
+     NOTE: three.js CDN intentionally NOT included (no external calls in Playables);
+     the game's built-in 2D fallback renderer is used. Bundle three.js locally
+     before submission if the 3D view is wanted. -->
+<script src="https://www.youtube.com/game_api/v1"></script>
+<style>
+:root{--bg:#050914;--panel:#0d1830;--panel2:#0a1428;--line:#1e3464;--txt:#fff;--muted:#9fb0d8;
+--cyan:#22e6ff;--mag:#ff3d8a;--lime:#a6ff4d;--gold:#ffc93d;--red:#ff5252}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;min-height:100%;background:var(--bg);color:var(--txt);
+font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#wrap{min-height:100dvh;display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px}
+#hud{width:min(96vw,640px);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#title{font-weight:900;letter-spacing:.5px;font-size:19px;color:var(--lime);flex:1;min-width:120px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 10px;
+font-weight:700;font-size:15px;white-space:nowrap}
+.stat span{color:#8fb7ff;font-weight:600;font-size:11px;display:block;line-height:1.1}
+.stat b{color:var(--cyan)} .stat.best b{color:var(--gold)}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);color:#fff;
+border-radius:10px;font-weight:700;font-family:inherit}
+.iconBtn{width:40px;height:40px;font-size:17px}
+#stageBox{position:relative;width:min(96vw,640px)}
+#gvStage{background:#05070f;border:1px solid var(--line);border-radius:16px;padding:12px;
+display:flex;flex-direction:column;align-items:center;gap:12px;min-height:300px;justify-content:center}
+canvas.game{max-width:100%;height:auto;border-radius:10px;background:#0a0f22;touch-action:none}
+.msg{min-height:26px;font-weight:700;font-size:17px;text-align:center}
+.msg.good{color:var(--lime)} .msg.bad{color:var(--red)} .msg.gold{color:var(--gold)}
+.touchrow{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.touchrow .tbtn{min-width:62px;height:62px;border-radius:50%;font-size:22px;font-weight:800;
+touch-action:none;user-select:none;-webkit-user-select:none;padding:0 14px}
+.touchrow .tbtn:active{background:var(--cyan);color:#03222e}
+.touchrow .tbtn.wide{border-radius:14px;font-size:16px}
+#overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+justify-content:center;gap:12px;text-align:center;background:rgba(4,6,16,.78);
+border-radius:16px;padding:18px;z-index:5}
+#overlay.hidden{display:none}
+#ovTitle{font-size:32px;font-weight:900;margin:0;color:var(--lime)}
+#ovText{margin:0;color:#cfe2ff;font-size:15px;max-width:440px;line-height:1.45}
+.bigBtn{background:#37d67a;color:#04140a;border:none;border-radius:12px;padding:14px 36px;
+font-size:19px;font-weight:900}
+.quizbox{width:100%;max-width:560px}
+.qbar{height:10px;background:#1a2447;border-radius:99px;overflow:hidden;margin:8px 0 14px}
+.qbar i{display:block;height:100%;background:var(--cyan);width:100%;transition:width 1s linear}
+.qopts{display:grid;gap:10px}
+.qopt{text-align:left;background:var(--panel);border:1px solid var(--line);color:var(--txt);
+border-radius:12px;padding:13px 16px;font-size:17px;font-weight:600}
+.qopt.right{background:#14532d;border-color:var(--lime)}
+.qopt.wrong{background:#5b1420;border-color:var(--red)}
+.g2048{display:grid;grid-template-columns:repeat(4,72px);gap:8px;background:#141c3d;padding:10px;border-radius:12px}
+.g2048 .cell{width:72px;height:72px;border-radius:9px;display:grid;place-items:center;
+font-weight:800;font-size:24px;background:#1d2852;color:#fff}
+@media(max-width:420px){.g2048{grid-template-columns:repeat(4,62px)}.g2048 .cell{width:62px;height:62px;font-size:20px}}
+.memgrid{display:grid;grid-template-columns:repeat(4,74px);gap:9px}
+.memcard{width:74px;height:74px;border-radius:12px;border:1px solid var(--line);
+background:linear-gradient(135deg,#1b2a5e,#12204a);font-size:32px;display:grid;place-items:center;
+color:transparent;cursor:pointer}
+.memcard.open{background:#eef2ff;color:#111}
+.memcard.done{background:#14532d;border-color:var(--lime);color:#fff;cursor:default}
+@media(max-width:420px){.memgrid{grid-template-columns:repeat(4,64px)}.memcard{width:64px;height:64px}}
+.ttt{display:grid;grid-template-columns:repeat(3,84px);gap:9px}
+.ttt button{width:84px;height:84px;border-radius:12px;font-size:38px;font-weight:900}
+.ttt button.x{color:var(--cyan)} .ttt button.o{color:var(--mag)}
+
+#roadsterView{width:min(98vw,980px);display:flex;flex-direction:column;gap:8px}
+.rl-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rl-top h2{margin:0;font-size:20px;flex:1}
+.btn{padding:10px 16px;font-size:15px}
+.btn.primary{background:#37d67a;color:#04140a;border:none}
+#rlBack,#rlFsBtn,.howto,.rl-note{display:none!important}
+.rl-pills{display:flex;gap:8px;flex-wrap:wrap}
+.rl-pill{border-radius:999px;padding:8px 14px;color:var(--muted);font-size:14px}
+.rl-pill.on{background:var(--mag);color:#fff}
+.rl-pill.city.on{background:var(--cyan);color:#03222e}
+.rl-stage{position:relative;background:#05070f;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+#rl3d{width:100%;aspect-ratio:16/9;background:#070d26}
+#rl2d{width:100%;aspect-ratio:16/9;display:none;background:#070d26}
+.rl-hud{position:absolute;inset:0;pointer-events:none}
+.rl-lights{position:absolute;top:10px;left:10px;display:flex;gap:6px;background:rgba(4,8,20,.72);padding:7px 9px;border-radius:999px}
+.rl-light{width:18px;height:18px;border-radius:50%;background:#2a3350;border:2px solid #0a0f22}
+.rl-light.red{background:#ff2e2e}.rl-light.amber{background:#ffb02e}.rl-light.green{background:#2eff6a}
+.rl-msg{position:absolute;top:10px;left:50%;transform:translateX(-50%);max-width:74%;text-align:center;
+background:rgba(4,8,20,.8);border:1px solid var(--line);border-radius:12px;padding:7px 14px;font-weight:700;font-size:15px}
+.rl-msg.good{color:var(--lime)}.rl-msg.bad{color:var(--red)}.rl-msg.gold{color:var(--gold)}
+#rlMap{position:absolute;top:10px;right:10px;width:96px;height:96px;background:rgba(4,8,20,.8);border-radius:12px}
+.rl-gauges{position:absolute;left:10px;bottom:10px;display:flex;gap:8px;flex-wrap:wrap}
+.rl-gauge{background:rgba(4,8,20,.82);border:1px solid var(--line);border-radius:12px;padding:7px 11px;min-width:92px}
+.rl-gauge .lab{font-size:11px;letter-spacing:1px;color:var(--muted);font-weight:800;text-transform:uppercase}
+.rl-gauge .val{font-size:21px;font-weight:900}
+.rl-gauge .val small{font-size:11px;color:var(--muted)}
+.rl-bar{height:8px;background:#1a2447;border-radius:99px;overflow:hidden;margin-top:4px}
+.rl-bar i{display:block;height:100%;background:var(--cyan);width:100%}
+.rl-bar.gas i{background:var(--lime)}.rl-bar.nitro i{background:var(--mag)}
+.rl-results{position:absolute;inset:0;display:none;place-items:center;background:rgba(3,5,14,.72);pointer-events:auto}
+.rl-results .card2{background:var(--panel);border:1px solid var(--cyan);border-radius:16px;padding:20px;max-width:420px;width:92%;text-align:center}
+.rl-results table{width:100%;color:var(--muted);margin:10px 0}
+.rl-results td:last-child{color:#fff;font-weight:700;text-align:right}
+.rl-dock{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;align-items:center;padding:12px;
+background:var(--panel2);border:1px solid var(--line);border-radius:16px}
+.rl-act{border:none;border-radius:14px;padding:15px 26px;font-weight:900;font-size:18px;
+touch-action:none;user-select:none;min-height:56px}
+#rlDrive{background:var(--lime);color:#1d2b00}
+#rlFly{background:linear-gradient(90deg,var(--cyan),#12b5ff);color:#03222e}
+#rlLand{background:var(--gold);color:#231a00}
+.rl-act.pulsing{animation:rlpulse 1s infinite}
+@keyframes rlpulse{50%{box-shadow:0 0 0 8px rgba(255,201,61,.25)}}
+.rl-steer{width:56px;height:56px;border-radius:50%;font-size:21px;touch-action:none;user-select:none}
+.rl-steer.wide{width:auto;border-radius:14px;padding:0 16px;font-size:14px}
+#overlay{position:fixed;inset:0;border-radius:0}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud">
+    <div id="title">🚀 Tesla Flying Car</div>
+    <div class="stat"><span>SCORE</span><b id="hudScore">0</b></div>
+    <div class="stat best"><span>BEST</span><b id="hudBest">0</b></div>
+    <div class="stat" id="hudExtra" style="display:none"></div>
+    <button class="iconBtn" id="restartBtn" aria-label="Restart">↻</button>
+    <button class="iconBtn" id="pauseBtn" aria-label="Pause">⏸</button>
+    <button class="iconBtn" id="muteBtn" aria-label="Mute">🔊</button>
+  </div>
+  <div id="stageBox" style="width:min(98vw,980px)">
+    <div id="gvStage" style="display:none"></div>
+    <main class="wrap" id="roadsterView" aria-label="Tesla Flying Car full flying car game">
+  <div class="rl-top">
+    <button class="btn" id="rlBack">← Exit / Back to Games</button>
+    <h2>Tesla Flying Car — Full 3D Drive &amp; Fly</h2>
+    <div class="hud">
+      <div class="box">Score <b id="rlScore">0</b></div>
+      <div class="box best">Best <b id="rlBest">0</b></div>
+      <div class="box" id="rlExtra">Rings <b>0</b></div>
+    </div>
+    <button class="btn primary" id="rlRestart">↻ Restart</button>
+    <button class="btn" id="rlCam">📷 Rear Chase</button>
+    <button class="btn fs-btn" id="rlFsBtn" type="button">⛶ Full Screen</button>
+  </div>
+  <div class="rl-pills" id="rlModes" role="group" aria-label="Tesla Flying Car game mode">
+    <button class="rl-pill on" data-rlmode="stunt">🏁 Stunt Run</button>
+    <button class="rl-pill" data-rlmode="free">🛣️ Free Drive / Fly</button>
+    <button class="rl-pill" data-rlmode="race">🏆 Racing vs Ghost</button>
+  </div>
+  <div class="rl-pills" id="rlCities" role="group" aria-label="Tesla Flying Car city">
+    <button class="rl-pill city on" data-rlcity="night">🌃 Night City</button>
+    <button class="rl-pill city" data-rlcity="desert">🏜️ Desert Dunes</button>
+    <button class="rl-pill city" data-rlcity="coastal">🌊 Coastal Bay</button>
+    <button class="rl-pill city" data-rlcity="snow">❄️ Snow City</button>
+  </div>
+  <div class="rl-stage">
+    <div id="rl3d" role="img" aria-label="Tesla Flying Car 3D view – silver-white flying car with black trim, rear spoiler, glowing red light bar and thrusters on a neon night road"></div>
+    <canvas id="rl2d" width="960" height="540" aria-label="Tesla Flying Car game view"></canvas>
+    <div class="rl-hud">
+      <div class="rl-lights" id="rlLights" aria-label="Start lights"><span class="rl-light"></span><span class="rl-light"></span><span class="rl-light"></span><span class="rl-light"></span></div>
+      <div class="rl-msg" id="rlMsg">Press DRIVE to start</div>
+      <canvas id="rlMap" width="112" height="112" aria-label="Mini map"></canvas>
+      <div class="rl-gauges">
+        <div class="rl-gauge"><div class="lab">Speed</div><div class="val"><span id="rlSpeed">0</span> <small>mph</small></div></div>
+        <div class="rl-gauge"><div class="lab">Altitude</div><div class="val"><span id="rlAlt">0</span> <small>ft</small></div></div>
+        <div class="rl-gauge"><div class="lab">Nitro</div><div class="rl-bar nitro"><i id="rlNitroBar"></i></div><div class="lab" style="margin-top:6px">Thruster Gas</div><div class="rl-bar gas"><i id="rlGasBar"></i></div></div>
+      </div>
+      <div class="rl-results" id="rlResults"><div class="card2">
+        <h3 id="rlResTitle">Run Complete</h3><div id="rlResGrade" style="font-family:Orbitron;font-weight:900;color:var(--gold);font-size:20px"></div>
+        <table id="rlResTable"></table>
+        <button class="btn primary" id="rlAgain" style="font-size:17px;padding:12px 22px">▶ Run it again</button>
+      </div></div>
+    </div>
+  </div>
+  <div class="rl-dock">
+    <button class="rl-steer" id="rlLeft" aria-label="Steer or roll left">◀</button>
+    <button class="rl-act" id="rlDrive">🚀 DRIVE</button>
+    <button class="rl-act" id="rlFly">🪽 FLY</button>
+    <button class="rl-act" id="rlLand">🛬 LAND</button>
+    <button class="rl-steer" id="rlRight" aria-label="Steer or roll right">▶</button>
+    <button class="rl-steer wide" id="rlUpBtn">▲ CLIMB</button>
+    <button class="rl-steer wide" id="rlDownBtn">▼ DIVE</button>
+    <button class="rl-steer wide" id="rlNitroBtn">⚡ NITRO</button>
+  </div>
+  <div class="howto"><h3>How to Play — Tesla Flying Car</h3><p>Modes: <b>Stunt Run</b> (start lights, ramp, rings, flips, landing rules), <b>Free Drive/Fly</b> (open drive and flight, LAND whenever you like) and <b>Racing</b> (beat the ghost rival to the finish). Keys: W/↑ accelerate, S/↓ brake, A/D or ←/→ steer and roll, ↑/↓ pitch in the air, Space = thrusters, <b>F = FLY</b>, <b>L = LAND</b> (auto-landing — always lands successfully), Shift = nitro, C = camera. Start lights: pressing DRIVE or Space before green shows “Too early, wait for green”, plays a beep and locks input for 0.4s — it never launches. On green, a faster reaction means a faster ramp speed (76–90 mph). Rings are worth +500 and refill thruster gas. A manual landing succeeds only if sink speed ≤ 39 ft/s and tilt ≤ 28°; otherwise the car crashes. Score = rings × 500 + flips × 1500 + altitude + airtime + soft-landing bonus.</p></div>
+  <p class="rl-note">Unofficial fan game, not affiliated with Tesla. Tesla Flying Car is an original fan-made car design.</p>
+</main>
+    <div class="msg" id="gvMsg"></div>
+    <div class="touchrow" id="touchRow"></div>
+    <div id="overlay">
+      <h1 id="ovTitle">Tesla Flying Car</h1>
+      <p id="ovText">Pick a mode and a city, then press DRIVE. In Stunt Run, wait for the green start light — pressing early gives a warning and never launches; your reaction sets your ramp speed (76–90 mph). In the air use ←/→ to roll, ↑/↓ to pitch and flip, and hold Space / FLY for cold-gas thrusters. Rings give +500 and a gas refill. A manual landing only succeeds with sink speed at or below 39 ft/s and tilt within 28 degrees — or press LAND (L) any time while flying for a safe auto-landing. F = FLY, L = LAND, Shift = nitro, C = camera. Touch: use the DRIVE, FLY, LAND and steering buttons.</p>
+      <button class="bigBtn" id="playBtn">▶ Play</button>
+    </div>
+  </div>
+</div>
+<script>
+
+"use strict";
+var SDK=(typeof ytgame!=="undefined")?ytgame:null;
+var IN_PLAYABLES=!!(SDK&&SDK.IN_PLAYABLES_ENV);
+function sdkCall(fn){try{if(SDK)return fn()}catch(e){}}
+var GAME_ID="roadster", STARTER_NAME="startRoadster";
+var curGame={id:GAME_ID}, curScore=0, bestVal=0, saveLoaded=false;
+var paused=false, started=false, cleanupFn=null, muted=false, ytAudio=true;
+var $=function(s){return document.querySelector(s)};
+function saveBest(){
+  if(IN_PLAYABLES){ if(!saveLoaded)return;
+    sdkCall(function(){SDK.game.saveData(JSON.stringify({best:bestVal}))});
+  }else{ try{localStorage.setItem("ph_best_"+GAME_ID,String(bestVal))}catch(e){} }
+}
+function getBest(id){return bestVal}
+function setBest(id,v){ if(v>bestVal){bestVal=v;$("#hudBest").textContent=v;saveBest()} }
+function setScore(v){curScore=v;$("#hudScore").textContent=v;setBest(GAME_ID,v)}
+function addScore(d){setScore(curScore+d)}
+function setMsg(t,cls){var m=$("#gvMsg");m.textContent=t||"";m.className="msg"+(cls?" "+cls:"")}
+function setExtra(t){var e=$("#hudExtra");if(t){e.style.display="";e.innerHTML=t}else e.style.display="none"}
+function loadBest(done){
+  if(IN_PLAYABLES){
+    var p=sdkCall(function(){return SDK.game.loadData()});
+    if(p&&p.then){p.then(function(d){try{var o=JSON.parse(d||"{}");
+      if(typeof o.best==="number")bestVal=o.best}catch(e){}
+      saveLoaded=true;$("#hudBest").textContent=bestVal;done()})
+      .catch(function(){saveLoaded=true;done()});return}
+    saveLoaded=true;done();
+  }else{
+    try{bestVal=parseInt(localStorage.getItem("ph_best_"+GAME_ID)||"0",10)||0}catch(e){}
+    $("#hudBest").textContent=bestVal;saveLoaded=true;done();
+  }
+}
+function mkCanvas(w,h){var c=document.createElement("canvas");c.width=w;c.height=h;c.className="game";return c}
+function touchBtns(row,defs){
+  row.innerHTML=defs.map(function(d,i){return '<button class="tbtn '+(d.wide?"wide":"")+'" data-tb="'+i+'">'+d.label+"</button>"}).join("");
+  var btns=[].slice.call(row.querySelectorAll("[data-tb]"));
+  defs.forEach(function(d,i){var b=btns[i];
+    if(d.hold){
+      b.addEventListener("pointerdown",function(e){e.preventDefault();if(!paused)d.hold(true)});
+      ["pointerup","pointerleave","pointercancel"].forEach(function(ev){
+        b.addEventListener(ev,function(){d.hold(false)})});
+    }else b.addEventListener("pointerdown",function(e){e.preventDefault();if(!paused&&d.press)d.press()});
+  });
+  return btns;
+}
+if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRect){
+  CanvasRenderingContext2D.prototype.roundRect=function(rx,ry,w,h,rad){
+    var rr=typeof rad==="number"?rad:8;rr=Math.min(rr,w/2,h/2);
+    this.moveTo(rx+rr,ry);this.arcTo(rx+w,ry,rx+w,ry+h,rr);this.arcTo(rx+w,ry+h,rx,ry+h,rr);
+    this.arcTo(rx,ry+h,rx,ry,rr);this.arcTo(rx,ry,rx+w,ry,rr);this.closePath();return this};
+}
+function loop(fn){
+  var raf,last=performance.now(),stopped=false;
+  var step=function(t){if(stopped)return;raf=requestAnimationFrame(step);
+    var dt=Math.min(50,t-last);last=t;
+    if(paused)return;
+    try{fn(dt/1000,t)}catch(err){}};
+  raf=requestAnimationFrame(step);
+  return function(){stopped=true;cancelAnimationFrame(raf)};
+}
+function normKey(k){return k&&k.length===1?k.toLowerCase():k}
+function keyHandler(map,upMap){
+  document.onkeydown=function(e){if(paused)return;
+    var f=map[e.key]||map[normKey(e.key)];
+    if(f){f();if([" ","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].indexOf(e.key)>=0)e.preventDefault()}};
+  document.onkeyup=upMap?function(e){var f=upMap[e.key]||upMap[normKey(e.key)];if(f)f()}:null;
+}
+/* Pausable timers so pause / SDK onPause also stops quiz & memory timers */
+var _setTimeout=window.setTimeout.bind(window), _setInterval=window.setInterval.bind(window);
+var _clearTimeout=window.clearTimeout.bind(window), _clearInterval=window.clearInterval.bind(window);
+var _timers={}, _timerSeq=1;
+function _arm(t){
+  t.startedAt=Date.now();
+  t.native=t.interval?_setInterval(function(){t.fn()},t.delay)
+                     :_setTimeout(function(){delete _timers[t.id];t.fn()},t.remaining);
+}
+window.setTimeout=function(fn,delay){var t={id:_timerSeq++,fn:fn,delay:delay||0,
+  remaining:delay||0,interval:false};_timers[t.id]=t;if(!paused)_arm(t);return t.id};
+window.setInterval=function(fn,delay){var t={id:_timerSeq++,fn:fn,delay:delay||0,
+  remaining:delay||0,interval:true};_timers[t.id]=t;if(!paused)_arm(t);return t.id};
+window.clearTimeout=window.clearInterval=function(id){var t=_timers[id];
+  if(t){if(t.native){_clearTimeout(t.native);_clearInterval(t.native)}delete _timers[id]}};
+function pauseTimers(){Object.keys(_timers).forEach(function(k){var t=_timers[k];
+  if(t.native){_clearTimeout(t.native);_clearInterval(t.native);t.native=null;
+    if(!t.interval)t.remaining=Math.max(0,t.remaining-(Date.now()-t.startedAt))}})}
+function resumeTimers(){Object.keys(_timers).forEach(function(k){var t=_timers[k];
+  if(!t.native)_arm(t)})}
+function setPaused(p){
+  if(!started||paused===p)return;
+  paused=p;
+  $("#pauseBtn").textContent=p?"▶":"⏸";
+  if(p){pauseTimers();showOverlay("PAUSED","Take a breath.","▶ Resume")}
+  else{resumeTimers();$("#overlay").classList.add("hidden")}
+}
+function showOverlay(title,text,btn){
+  $("#ovTitle").textContent=title;$("#ovText").textContent=text;
+  $("#playBtn").textContent=btn;$("#overlay").classList.remove("hidden");
+}
+function startGame(){
+  if(cleanupFn){try{cleanupFn()}catch(e){}cleanupFn=null}
+  document.onkeydown=null;document.onkeyup=null;
+  $("#gvStage").innerHTML="";$("#touchRow").innerHTML="";
+  setScore(0);setMsg("");setExtra("");
+  paused=false;started=true;$("#pauseBtn").textContent="⏸";
+  $("#overlay").classList.add("hidden");
+  var fn=window[STARTER_NAME];
+  try{cleanupFn=fn($("#gvStage"),$("#touchRow"))||null}
+  catch(err){cleanupFn=null;setMsg("This game could not start. Press Restart.","bad")}
+}
+function requestInterstitial(){
+  if(!IN_PLAYABLES)return Promise.resolve();
+  var p=sdkCall(function(){return SDK.ads.requestInterstitialAd()});
+  return (p&&p.catch)?p.catch(function(){}):Promise.resolve();
+}
+$("#playBtn").addEventListener("click",function(){
+  if(paused){setPaused(false);return}
+  startGame();
+});
+$("#restartBtn").addEventListener("click",function(){
+  if(!started){startGame();return}
+  requestInterstitial().then(startGame);
+});
+$("#pauseBtn").addEventListener("click",function(){setPaused(!paused)});
+$("#muteBtn").addEventListener("click",function(){
+  muted=!muted;$("#muteBtn").textContent=muted?"🔇":"🔊"});
+document.addEventListener("keydown",function(e){
+  if([" ","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].indexOf(e.key)>=0&&started)e.preventDefault();
+  if(e.key==="p"||e.key==="P"||e.key==="Escape")setPaused(!paused);
+});
+sdkCall(function(){SDK.game.firstFrameReady()});
+sdkCall(function(){ytAudio=SDK.system.isAudioEnabled();
+  SDK.system.onAudioEnabledChange(function(on){ytAudio=!!on})});
+sdkCall(function(){
+  SDK.system.onPause(function(){if(started&&!paused)setPaused(true)});
+  SDK.system.onResume(function(){/* player resumes from overlay */});
+});
+loadBest(function(){sdkCall(function(){SDK.game.gameReady()})});
+
+"use strict";
+/* ================= TESLA FLYING CAR — FULL 3D GAME ================= */
+const RLCITY={
+ night:{name:"Night City",sky:0x070d26,fog:0x0a1230,ground:0x11182e,road:0x1b2748,bld:0x18265a,acc:"#22e6ff",water:0x0e4d5e,snow:false},
+ desert:{name:"Desert Dunes",sky:0x1d0e20,fog:0x38202a,ground:0x6b4423,road:0x2b2b33,bld:0x8a5a2b,acc:"#ff7b2e",water:0x0e4d5e,snow:false},
+ coastal:{name:"Coastal Bay",sky:0x062033,fog:0x0a2e44,ground:0x7a6a3d,road:0x20304a,bld:0x14505e,acc:"#2ed3c6",water:0x0f7d99,snow:false},
+ snow:{name:"Snow City",sky:0x0d1a2e,fog:0x24344d,ground:0xdfe9f5,road:0x232c3f,bld:0x39506e,acc:"#bfe9ff",water:0x0e4d5e,snow:true}
+};
+const RLMODE={stunt:"Stunt Run",free:"Free Drive / Fly",race:"Racing vs Ghost"};
+let R=null, rlRaf=0, rlLast=0, rlAcc=0, rlAudio=null, rlBound=false, rlCamMode=0;
+const RLCAMS=["Rear Chase","Cockpit","Side"];
+function rlNewState(){
+  return {mode:(R?R.mode:"stunt"),city:(R?R.city:"night"),state:"idle",countT:0,greenAt:0,lockT:0,
+   dist:0,alt:0,lat:0,speed:0,vy:0,pitch:0,roll:0,pitchVel:0,rollVel:0,flying:false,thrust:false,flyPose:false,
+   autoLand:false,gas:1,nitro:1,rings:[],ringsGot:0,flips:0,flipMark:0,maxAlt:0,airT:0,maxG:1,prevVy:0,
+   reaction:null,rampSpeed:0,score:0,touchSink:0,touchTilt:0,resultT:-1,shake:0,door:0,flyBoostT:0,ghostDist:0,ghostDone:false,
+   playerDone:false,smoke:[],keys:{},time:0,msgT:0};
+}
+function rlSetMsg(t,cls){const m=document.getElementById("rlMsg");if(m){m.textContent=t||"";m.className="rl-msg"+(cls?" "+cls:"")}}
+function rlBeep(f,d){try{rlAudio=rlAudio||new (window.AudioContext||window.webkitAudioContext)();const o=rlAudio.createOscillator(),g=rlAudio.createGain();o.frequency.value=f||440;o.connect(g);g.connect(rlAudio.destination);g.gain.setValueAtTime(.12,rlAudio.currentTime);g.gain.exponentialRampToValueAtTime(.001,rlAudio.currentTime+(d||.12));o.start();o.stop(rlAudio.currentTime+(d||.12))}catch(e){}}
+function rlScoreShow(){document.getElementById("rlScore").textContent=R.score;document.getElementById("rlBest").textContent=getBest("roadster");document.getElementById("rlExtra").innerHTML="Rings <b>"+R.ringsGot+"</b> · "+RLMODE[R.mode]}
+function rlSetScore(v){R.score=Math.max(0,Math.floor(v));setBest("roadster",R.score);rlScoreShow()}
+function rlAddScore(d){rlSetScore(R.score+d)}
+function rlReset(){
+  const keepMode=R?R.mode:"stunt",keepCity=R?R.city:"night",wasActive=R?!!R.active:false;
+  R=rlNewState();R.mode=keepMode;R.city=keepCity;R.active=wasActive;R.prevBest=getBest("roadster");
+  document.getElementById("rlResults").style.display="none";
+  if(R.mode==="stunt"){R.state="count";R.countT=0;R.rings=[{d:900,a:26,l:0,got:false},{d:1080,a:52,l:0,got:false},{d:1280,a:40,l:0,got:false},{d:1500,a:18,l:0,got:false}];rlSetMsg("Start lights… wait for GREEN, then press DRIVE!")}
+  else{R.state="idle";R.rings=[];rlSetMsg(R.mode==="race"?"Press DRIVE to start the race — beat the ghost to 2,600 ft!":"Press DRIVE to start driving. Press FLY (F) to take off!")}
+  rlSyncPills();rlBuildWorld();rlScoreShow();rlSyncLand();
+}
+function rlSyncPills(){
+  document.querySelectorAll("[data-rlmode]").forEach(b=>b.classList.toggle("on",b.dataset.rlmode===R.mode));
+  document.querySelectorAll("[data-rlcity]").forEach(b=>b.classList.toggle("on",b.dataset.rlcity===R.city));
+}
+function rlSyncLand(){
+  // FLY and LAND are ALWAYS visible in the dock whenever the game is open — never
+  // hidden by state. LAND is highlighted while flying, and pulses during auto-landing.
+  const flying=!!(R&&(R.state==="air"||R.state==="fly"));
+  const b=document.getElementById("rlLand");
+  if(b){b.style.display="inline-flex";b.style.visibility="visible";b.classList.toggle("pulsing",!!(flying&&R&&R.autoLand));b.classList.toggle("fly-ready",!!(flying&&R&&!R.autoLand));b.textContent=(R&&R.autoLand&&flying)?"🛬 LANDING…":"🛬 LAND"}
+  const f=document.getElementById("rlFly");
+  if(f){f.style.display="inline-flex";f.style.visibility="visible";f.classList.toggle("fly-ready",flying);f.textContent=flying?"🪽 FLYING":"🪽 FLY"}
+  const d=document.getElementById("rlDrive");
+  if(d){d.style.display="inline-flex";d.style.visibility="visible"}
+}
+function rlPressDrive(){
+  if(!R)return;
+  if(R.state==="count"){
+    if(R.lockT>0)return;
+    R.lockT=0.4;rlSetMsg("Too early, wait for green!","bad");rlBeep(150,.18);return;
+  }
+  if(R.state==="ready"){
+    R.reaction=Math.max(0,(performance.now()-R.greenAt)/1000);
+    R.rampSpeed=Math.min(90,Math.max(76,90-5*R.reaction));
+    R.speed=R.rampSpeed;R.state="drive";
+    rlSetMsg("GO! Reaction "+R.reaction.toFixed(2)+"s — ramp speed "+R.rampSpeed.toFixed(0)+" mph","good");rlBeep(880,.15);return;
+  }
+  if(R.state==="idle"){R.state="drive";R.speed=Math.max(R.speed,18);rlSetMsg(R.mode==="race"?"Race on! Catch the ghost!":"Driving… press FLY (F) to take off, Shift for nitro!","good")}
+}
+function rlToggleFly(){
+  if(!R)return;
+  // Pressing FLY during an auto-landing cancels it and keeps the car airborne.
+  if(R.autoLand){R.autoLand=false;R.flying=true;R.flyPose=true;R.thrust=true;R.flyBoostT=Math.max(R.flyBoostT||0,1.2);R.vy=Math.max(R.vy,14);rlSetMsg("Auto-landing cancelled — you are flying again! Hold CLIMB / Space to rise.","gold");rlSyncLand();return}
+  const st=R.state;
+  // Already airborne (Stunt "air" or Free/Racing "fly"): boost the climb, open doors, plume on.
+  if(st==="air"||st==="fly"){
+    R.flying=true;R.flyPose=true;R.thrust=true;R.flyBoostT=1.4;
+    R.vy=Math.max(R.vy,18);if(R.gas<0.35)R.gas=0.35;
+    rlSpawnSmoke(8);rlSetMsg("FLYING! Thrusters on — altitude climbing. Press LAND (L) for a safe auto-landing.","good");rlSyncLand();return;
+  }
+  // Finished / crashed run: reset first, then take off in the fresh run below.
+  if(st==="landed"||st==="crashed"){rlReset()}
+  // Stunt start lights still counting: skip straight to a launch so FLY always works.
+  if(R.state==="count"){R.state="ready";R.greenAt=performance.now()-500;R.reaction=0.35;R.rampSpeed=88;R.speed=88}
+  if(R.state==="ready"){R.reaction=(R.reaction==null?0.35:R.reaction);R.rampSpeed=R.rampSpeed||88;R.speed=Math.max(R.speed||0,R.rampSpeed)}
+  // Take off from ANY ground state (idle / ready / drive / ramp), in EVERY mode —
+  // including Stunt Run, which previously ignored FLY while driving. No speed gate:
+  // a slow car is auto-boosted to flying speed so a single tap or click always flies.
+  if(R.mode==="stunt"){
+    R.state="air";R.flying=true;R.flyPose=true;R.thrust=true;R.flyBoostT=1.6;
+    R.speed=Math.max(R.speed||0,76);R.alt=Math.max(R.alt,14);R.vy=24;R.airT=0;
+  }else{
+    R.state="fly";R.flying=true;R.flyPose=true;R.thrust=true;R.flyBoostT=1.6;
+    R.speed=Math.max(R.speed||0,62);R.alt=Math.max(R.alt,14);R.vy=18;R.airT=0;
+  }
+  R.door=Math.max(R.door,0.25);
+  rlSpawnSmoke(18);rlBeep(660,.12);
+  rlSetMsg("FLYING! Thrusters on, doors opening, altitude climbing. Press LAND (L) to auto-land.","good");
+  rlSyncLand();
+}
+function rlStartLand(){
+  if(!R)return;
+  if(R.state==="air"||R.state==="fly"){
+    if(!R.autoLand){R.autoLand=true;rlBeep(660,.1)}
+    rlSetMsg("Auto-landing engaged — aligning upright and slowing the descent…","gold");rlSyncLand();
+  }else{
+    rlSetMsg("You are on the ground — press FLY (F) to take off first, then LAND brings you down safely.","gold");
+  }
+}
+function rlLightsDraw(){
+  const els=document.querySelectorAll("#rlLights .rl-light");
+  els.forEach(e=>e.className="rl-light");
+  if(!R)return;
+  if(R.state==="count"){const n=Math.floor(R.countT/0.45);for(let i=0;i<Math.min(4,n);i++)els[i].classList.add(i===3?"amber":"red")}
+  else if(R.state==="ready"||R.state==="drive"||R.state==="ramp"||R.state==="air"||R.state==="fly"){els.forEach(e=>e.classList.add("green"))}
+}
+function rlTouchdown(){
+  const sink=Math.abs(R.vy);
+  const upright=Math.round(R.pitch/(Math.PI*2))*(Math.PI*2);
+  const tiltDeg=Math.max(Math.abs(R.pitch-upright),Math.abs(R.roll))*180/Math.PI;
+  R.touchSink=sink;R.touchTilt=tiltDeg;R.alt=0;
+  const ok=R.autoLand||(sink<=39&&tiltDeg<=28);
+  if(ok){
+    R.vy=0;R.pitch=upright;R.roll=0;R.autoLand=false;R.flying=false;R.flyPose=false;
+    rlSpawnSmoke(46);
+    const soft=Math.max(0,Math.round(300-sink*6));
+    if(R.mode==="stunt"){
+      const total=R.ringsGot*500+R.flips*1500+Math.round(R.maxAlt)+Math.round(R.airT*10)+soft;
+      rlSetScore(total);R.state="landed";R.resultT=0.9;
+      rlSetMsg(R.autoLand?"":"✅ Smooth landing! Soft-landing bonus +"+soft,"good");
+      rlSetMsg("✅ LANDED! Soft-landing bonus +"+soft+" — final score "+R.score,"good");
+    }else{
+      rlAddScore(300+soft);R.state="drive";R.speed=Math.max(30,R.speed*.6);
+      rlSetMsg("🛬 AUTO-LANDING SUCCESSFUL! +"+(300+soft)+" — keep driving!","good");
+    }
+  }else{
+    R.state="crashed";R.resultT=1.0;R.shake=1;rlSpawnSmoke(30,true);
+    rlSetMsg("💥 Crashed! Sink "+sink.toFixed(0)+" ft/s (max 39), tilt "+tiltDeg.toFixed(0)+"° (max 28°). Press LAND next time for auto-landing.","bad");rlBeep(90,.35);
+  }
+  rlSyncLand();
+}
+function rlFinishRace(){
+  R.playerDone=true;const win=R.ghostDist<2600;
+  if(win)rlAddScore(1000);
+  R.state="landed";R.resultT=0.6;
+  rlSetMsg(win?"🏆 You beat the ghost! +1000":"Ghost finished first — run it again!","gold");
+}
+function rlStep(dt){
+  R.time+=dt;if(R.lockT>0)R.lockT-=dt;
+  const k=R.keys;
+  if(R.resultT>0){R.resultT-=dt;if(R.resultT<=0)rlShowResults()}
+  if(R.shake>0)R.shake=Math.max(0,R.shake-dt*1.4);
+  // start lights
+  if(R.state==="count"){R.countT+=dt;if(R.countT>=1.85){R.state="ready";R.greenAt=performance.now();rlSetMsg("GREEN! Press DRIVE / Space NOW!","good");rlBeep(990,.18)}rlLightsDraw();return}
+  const driving=(R.state==="drive");
+  const airborne=(R.state==="air"||R.state==="fly");
+  // NOTE: "ramp" must be included here — previously the outer test only allowed
+  // drive/air/fly, so the ramp branch below was unreachable dead code: in Stunt Run
+  // the car set state="ramp" at 650 ft and then froze forever, never becoming
+  // airborne, so FLY did nothing and LAND never appeared. That was the main bug.
+  if(driving||airborne||R.state==="ramp"){
+    // ghost rival
+    if(R.mode==="race"&&!R.ghostDone){R.ghostDist+=(82+Math.sin(R.time*.5)*9)*1.467*dt;if(R.ghostDist>=2600)R.ghostDone=true}
+    // speed control
+    if(driving){
+      if(R.mode==="stunt"){R.speed+= (R.rampSpeed-R.speed)*dt*.8}
+      else{
+        const target=(k.accel?118:72)+(k.nitro&&R.nitro>0?38:0);
+        R.speed+= (target-R.speed)*dt*(k.accel?0.9:0.35);
+        if(k.brake)R.speed=Math.max(0,R.speed-60*dt);
+        if(k.nitro&&R.nitro>0)R.nitro=Math.max(0,R.nitro-dt*.3);else R.nitro=Math.min(1,R.nitro+dt*.05);
+      }
+      R.dist+=R.speed*1.467*dt;
+      const steer=(k.left?-1:0)+(k.right?1:0);
+      R.lat=Math.max(-34,Math.min(34,R.lat+steer*R.speed*dt*.55));
+      R.roll+= ((steer*-0.18)-R.roll)*dt*6;
+      if(R.mode==="stunt"&&R.dist>=650&&R.state==="drive")R.state="ramp";
+      if(R.mode==="race"&&R.dist>=2600&&!R.playerDone)rlFinishRace();
+      if(R.mode==="free")rlSetScore(R.dist/5+R.ringsGot*500+R.flips*1500);
+      if(R.mode==="race")rlSetScore(R.dist/5+R.ringsGot*500+(R.playerDone&&!R.ghostDone?0:0));
+    }
+    else if(R.state==="ramp"){
+      R.dist+=R.speed*1.467*dt;
+      const p=Math.min(1,(R.dist-650)/130);
+      R.alt=58*Math.sin(p*1.35);R.pitch=-p*1.85;
+      if(p>=1){R.state="air";R.vy=R.speed*1.467*.5;R.airT=0;rlSetMsg("Airborne! ←/→ roll, ↑/↓ pitch & flip, Space = thrusters, LAND (L) = safe landing.","gold");rlSyncLand()}
+    }
+    else if(airborne){
+      R.airT+=dt;
+      if(R.flyBoostT>0)R.flyBoostT-=dt;
+      const thrustOn=(R.thrust||k.thrust||R.flyBoostT>0)&&R.gas>0;
+      const prevVy=R.vy;
+      R.vy-=32.2*dt;
+      if(R.state==="fly")R.vy+=32.2*dt; // hover compensation in fly mode
+      if(thrustOn){R.vy+=62*dt;R.gas=Math.max(0,R.gas-dt*0.28)}
+      if(R.state==="fly"){
+        if(k.climb&&R.gas>0){R.vy+=48*dt;R.gas=Math.max(0,R.gas-dt*.18)}
+        if(k.dive)R.vy-=40*dt;
+        // Air drag: with no thrust / climb / dive input the car settles into a
+        // hover instead of climbing forever at its last vertical speed.
+        if(!thrustOn&&!k.climb&&!k.dive&&!R.autoLand)R.vy+=(0-R.vy)*Math.min(1,dt*1.6);
+        R.vy=Math.max(-60,Math.min(46,R.vy));
+      }
+      const gNow=Math.abs(R.vy-prevVy)/Math.max(dt,.001)/32.2+1;if(gNow>R.maxG)R.maxG=gNow;
+      // rotation: roll with left/right, pitch with climb/dive keys in stunt air
+      const rollIn=((k.left?-1:0)+(k.right?1:0));
+      const pitchIn=((k.dive?1:0)+(k.climb?-1:0));
+      if(R.autoLand){
+        const upright=Math.round(R.pitch/(Math.PI*2))*(Math.PI*2);
+        R.pitch+=(upright-R.pitch)*Math.min(1,dt*5);R.roll+=(0-R.roll)*Math.min(1,dt*5);
+        const targetSink=R.alt>70?-24:-11;
+        R.vy+=(targetSink-R.vy)*Math.min(1,dt*3.4);
+        R.lat+=(0-R.lat)*Math.min(1,dt*1.6);R.speed+=(46-R.speed)*Math.min(1,dt*1.2);
+      }else{
+        R.rollVel+=rollIn*3.4*dt;R.pitchVel+=pitchIn*4.2*dt;
+        R.rollVel*=.90;R.pitchVel*=.90;
+        R.roll+=R.rollVel*dt*3;R.pitch+=R.pitchVel*dt*3;
+        if(R.state==="fly"){R.pitch+= (Math.max(-.3,Math.min(.3,-R.vy*.01))-R.pitch)*dt*3;R.roll+=((rollIn*-0.3)-R.roll)*dt*4}
+      }
+      // flips: count each pass through upside-down
+      const fm=Math.floor((Math.abs(R.pitch)+Math.PI)/(Math.PI*2));
+      if(fm>R.flipMark){R.flipMark=fm;R.flips++;rlAddScore(0);rlSetMsg("Flip! +1500 on landing ⭐","gold")}
+      const fwd=R.state==="fly"?R.speed*1.467:(R.speed*1.467*.82);
+      R.dist+=fwd*dt;R.alt+=R.vy*dt;
+      if(R.alt>R.maxAlt)R.maxAlt=R.alt;
+      if(R.alt<10&&(R.thrust||R.flying))rlSpawnSmoke(1);
+      // rings
+      if(R.mode==="free"&&R.rings.filter(r=>!r.got).length<2&&Math.random()<dt*.5)R.rings.push({d:R.dist+320,a:Math.max(15,R.alt+((Math.random()*40)-10)),l:R.lat,got:false});
+      R.rings.forEach(rg=>{if(!rg.got&&Math.abs(R.dist-rg.d)<16&&Math.abs(R.alt-rg.a)<15&&Math.abs(R.lat-rg.l)<16){rg.got=true;R.ringsGot++;R.gas=Math.min(1,R.gas+0.35);rlAddScore(R.mode==="stunt"?0:500);rlSetMsg("Ring! +500 · gas +35% ⭐","gold");rlBeep(1180,.09);rlScoreShow()}});
+      if(R.mode==="race"&&R.dist>=2600&&!R.playerDone){rlFinishRace()}
+      if(R.alt<=0){R.alt=0;rlTouchdown()}
+    }
+  }
+  // door animation target
+  const doorTarget=(R.flying||R.flyPose||R.state==="air")?1:0;
+  R.door+=(doorTarget-R.door)*Math.min(1,dt*3);
+  rlSyncLandThrottled();
+}
+let rlLandTick=0;
+function rlSyncLandThrottled(){const n=performance.now();if(n-rlLandTick>250){rlLandTick=n;rlSyncLand()}}
+function rlShowResults(){
+  if(R.mode==="free")return;
+  const t=document.getElementById("rlResults");if(!t)return;
+  const crashed=R.state==="crashed";
+  document.getElementById("rlResTitle").textContent=crashed?"💥 Crashed":(R.mode==="race"?(R.ghostDist<2600?"🏆 Race Won!":"Race Finished"):"✅ Run Complete");
+  const s=R.score;
+  document.getElementById("rlResGrade").textContent="Grade: "+(s>=3200?"S — Legend":s>=2200?"A — Pro":s>=1300?"B — Skilled":s>=600?"C — Rookie":"D — Keep practicing");
+  const rows=[];
+  rows.push(["Score",s+(s>(R.prevBest||0)&&s>0?" ★ NEW BEST":"")]);
+  if(R.mode==="stunt"){
+    rows.push(["Reaction time",R.reaction==null?"—":R.reaction.toFixed(2)+" s"]);
+    rows.push(["Ramp speed",R.rampSpeed?R.rampSpeed.toFixed(0)+" mph":"—"]);
+    rows.push(["Peak G",R.maxG.toFixed(1)+" G"]);
+    rows.push(["Max altitude",Math.round(R.maxAlt)+" ft"]);
+    rows.push(["Airtime",R.airT.toFixed(1)+" s"]);
+    rows.push(["Flips",R.flips+" (×1500)"]);
+    rows.push(["Rings",R.ringsGot+" (×500)"]);
+    rows.push(["Touchdown sink",R.touchSink?R.touchSink.toFixed(0)+" ft/s (limit 39)":"—"]);
+    rows.push(["Touchdown tilt",R.touchTilt?R.touchTilt.toFixed(0)+"° (limit 28°)":"—"]);
+  }else{
+    rows.push(["Distance",Math.round(R.dist)+" ft"]);
+    rows.push(["Ghost distance",Math.round(Math.min(2600,R.ghostDist))+" ft"]);
+    rows.push(["Rings",R.ringsGot+" (×500)"]);
+    rows.push(["Max altitude",Math.round(R.maxAlt)+" ft"]);
+  }
+  document.getElementById("rlResTable").innerHTML=rows.map(r=>"<tr><td>"+r[0]+"</td><td>"+r[1]+"</td></tr>").join("");
+  t.style.display="grid";
+}
+
+/* ---- standalone hooks ---- */
+function startRoadster(){ openRoadster(); return function(){stopRoadster()}; }
+var _origSetPaused=setPaused;
+setPaused=function(p){
+  if(!started||paused===p)return;
+  paused=p;$("#pauseBtn").textContent=p?"▶":"⏸";
+  if(p){pauseTimers();cancelAnimationFrame(rlRaf);
+    if(R)R.active=false;
+    showOverlay("PAUSED","Take a breath.","▶ Resume")}
+  else{resumeTimers();$("#overlay").classList.add("hidden");
+    if(R)R.active=true;rlLast=performance.now();rlAcc=0;
+    cancelAnimationFrame(rlRaf);rlRaf=requestAnimationFrame(rlLoop)}
+};
+var _rlBeepOrig=rlBeep;
+rlBeep=function(f,d){if(muted||!ytAudio||paused)return;_rlBeepOrig(f,d)};
+document.getElementById("rlRestart").addEventListener("click",function(){requestInterstitial()});
+document.getElementById("rlAgain").addEventListener("click",function(){requestInterstitial()});
+
+</script>
+</body>
+</html>
